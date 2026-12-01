@@ -73,9 +73,27 @@ func searchWeb(ctx context.Context, cfg AIConfig, query string) ([]webSearchResu
 	switch strings.ToLower(strings.TrimSpace(cfg.WebSearchProvider)) {
 	case "", "serper":
 		return searchSerper(ctx, cfg, query)
+	case "keenable":
+		return searchKeenable(ctx, cfg, query)
 	default:
 		return nil, fmt.Errorf("不支持的联网搜索提供方：%s", cfg.WebSearchProvider)
 	}
+}
+
+const (
+	serperDefaultEndpoint   = "https://google.serper.dev/search"
+	keenableDefaultEndpoint = "https://api.keenable.ai/v1/search"
+)
+
+func webSearchLimit(cfg AIConfig) int {
+	limit := cfg.WebSearchTopK
+	if limit <= 0 {
+		limit = 3
+	}
+	if limit > 8 {
+		limit = 8
+	}
+	return limit
 }
 
 func searchSerper(ctx context.Context, cfg AIConfig, query string) ([]webSearchResult, error) {
@@ -84,15 +102,9 @@ func searchSerper(ctx context.Context, cfg AIConfig, query string) ([]webSearchR
 	}
 	endpoint := cfg.WebSearchEndpoint
 	if endpoint == "" {
-		endpoint = "https://google.serper.dev/search"
+		endpoint = serperDefaultEndpoint
 	}
-	limit := cfg.WebSearchTopK
-	if limit <= 0 {
-		limit = 3
-	}
-	if limit > 8 {
-		limit = 8
-	}
+	limit := webSearchLimit(cfg)
 	body := map[string]any{"q": query, "num": limit}
 	raw, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
@@ -128,6 +140,59 @@ func searchSerper(ctx context.Context, cfg AIConfig, query string) ([]webSearchR
 		results = append(results, webSearchResult{
 			Title:   trimField(item.Title, 160),
 			Link:    trimField(item.Link, 256),
+			Snippet: trimField(item.Snippet, 300),
+		})
+		if len(results) >= limit {
+			break
+		}
+	}
+	return results, nil
+}
+
+// searchKeenable 调用 Keenable 搜索接口（https://docs.keenable.ai），复用同一组 ai_web_search_* 配置。
+// ai_web_search_endpoint 仍为 Serper 默认地址或为空时，使用 Keenable 默认地址。
+func searchKeenable(ctx context.Context, cfg AIConfig, query string) ([]webSearchResult, error) {
+	if strings.TrimSpace(cfg.WebSearchAPIKey) == "" {
+		return nil, fmt.Errorf("未配置 ai_web_search_api_key")
+	}
+	endpoint := cfg.WebSearchEndpoint
+	if endpoint == "" || strings.Contains(endpoint, "serper.dev") {
+		endpoint = keenableDefaultEndpoint
+	}
+	limit := webSearchLimit(cfg)
+	raw, _ := json.Marshal(map[string]any{"query": query, "max_results": limit})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Key", cfg.WebSearchAPIKey)
+	resp, err := cfg.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("搜索服务返回 %d", resp.StatusCode)
+	}
+	var out struct {
+		Results []struct {
+			Title   string `json:"title"`
+			URL     string `json:"url"`
+			Snippet string `json:"snippet"`
+		} `json:"results"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	results := make([]webSearchResult, 0, len(out.Results))
+	for _, item := range out.Results {
+		if strings.TrimSpace(item.Title) == "" && strings.TrimSpace(item.Snippet) == "" {
+			continue
+		}
+		results = append(results, webSearchResult{
+			Title:   trimField(item.Title, 160),
+			Link:    trimField(item.URL, 256),
 			Snippet: trimField(item.Snippet, 300),
 		})
 		if len(results) >= limit {

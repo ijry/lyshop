@@ -109,7 +109,7 @@
 - **混合检索（Hybrid + RRF）**：`ai_hybrid=on` 时向量召回与关键词召回并行，结果经 Reciprocal Rank Fusion（k=60）融合，召回长尾更稳。
 - **重排（Rerank）**：配置 `ai_rerank_url` 后，召回候选池（RecallK）送 cross-encoder 精排，支持 Cohere / Jina / TEI 兼容 `/rerank` 接口；不配置则保持召回顺序直接取 TopK。
 - **查询改写**：`ai_query_rewrite` 可选 `rewrite`（LLM 扩写口语化问题）、`hyde`（生成假设回答作为检索向量）、`multi`（生成 N 个变体各自检索再 RRF 融合）；改写仅作用于检索，不影响发给 LLM 的原始问题。
-- **联网搜索**：`ai_web_search_enabled` 默认关闭；开启后通过 `ai_web_search_provider=serper`、`ai_web_search_api_key`、`ai_web_search_endpoint`、`ai_web_search_top_k` 获取搜索摘要并注入 `【联网搜索】` 上下文，失败只记录 `web_search` 事件，不阻断回答。
+- **联网搜索**：`ai_web_search_enabled` 默认关闭；开启后通过 `ai_web_search_provider=serper|keenable`、`ai_web_search_api_key`、`ai_web_search_endpoint`、`ai_web_search_top_k` 获取搜索摘要并注入 `【联网搜索】` 上下文，失败只记录 `web_search` 事件，不阻断回答。
 - **评估闭环**：用户可在聊天页对 AI 回答👍/👎，结果存入 `ImFeedback`（source=user）；开启 `ai_auto_eval` 后 AI 回答完成后自动用 LLM-as-Judge 评估忠实度和相关性（0-5，source=auto）；管理后台可查看列表和聚合统计（`/admin/api/im/feedback`）。
 - **向量库部署**: `docker-compose.yml` 内置 `qdrant` 服务（`qdrant/qdrant`），容器内地址 `http://qdrant:6333`，默认 Qdrant collection 为 `im_knowledge`。
 - **配置项**（配置中心 → IM客服）：`ai_enabled`、`ai_base_url`、`ai_api_key`、`ai_chat_model`、`ai_embed_model`、`ai_system_prompt`、`ai_human_keywords`、`ai_top_k`、`ai_temperature`、`ai_product_search`、`ai_timeout_sec`、`ai_qdrant_url`、`ai_qdrant_api_key`、`ai_qdrant_collection`、`ai_score_threshold`、`ai_hybrid`、`ai_recall_k`、`ai_rerank_url`、`ai_rerank_api_key`、`ai_rerank_model`。
