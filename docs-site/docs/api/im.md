@@ -181,7 +181,7 @@ Web 端提供 `web/public/im-widget.js`，部署后可通过 `/im-widget.js` 引
 - **接待流程**：会话创建即进入 AI 模式，AI 基于知识库与在售商品信息作答；用户输入“人工/转人工”等关键词或点击「转人工」按钮后进入人工排队。
 - **本地大模型**：通过 OpenAI 兼容接口（`/chat/completions`、`/embeddings`）对接本地推理服务，可在「配置中心 → IM客服」配置服务地址、对话模型、向量模型、系统提示词、转人工关键词、召回条数、温度、商品分析开关与超时时间。
 - **完整 RAG pipeline**（与行业标准对齐）：查询改写（rewrite/HyDE/multi-query）→ 双路召回（Qdrant ANN + 关键词）→ RRF 融合（`ai_hybrid`）→ cross-encoder 重排（`ai_rerank_url`，兼容 Cohere/Jina/TEI）。各阶段独立可关，未配置时依次退化为内存余弦 → 关键词兜底。知识条目与 Qdrant 双写同步；`docker-compose.yml` 内置 `qdrant` 服务（容器内 `http://qdrant:6333`）。
-- **可选联网搜索**：`ai_web_search_enabled` 默认关闭。开启并配置 Serper API Key 后，AI 会在回答前按检索问题获取外部搜索摘要，作为 `【联网搜索】` 上下文注入提示词，并记录 `web_search` 日志；搜索失败不阻断 AI 回复。
+- **可选联网搜索**：`ai_web_search_enabled` 默认关闭。开启后通过 `ai_web_search_provider` 选择 `serper`（默认）或 `keenable`，并配置对应的 API Key，AI 会在回答前按检索问题获取外部搜索摘要，作为 `【联网搜索】` 上下文注入提示词，并记录 `web_search` 日志；搜索失败不阻断 AI 回复。
 - **评估闭环**：用户可👍/👎 AI 回答（`POST /api/v1/im/feedback`）；开启 `ai_auto_eval` 后 LLM-as-Judge 自动评估忠实度和相关性（0-5，异步存入 `ImFeedback`）；管理后台可查列表与聚合统计（`GET /admin/api/im/feedback/stats`）。
 - **文档切片入库**：支持上传企业多格式文档（TXT/Markdown/CSV/TSV/JSON/XML/HTML/DOCX/PDF/XLSX，≤20MB），后端提取纯文本并按段落/句子边界切片（超长段落硬切、片间可重叠），每片落库为一条知识并自动向量化（`POST /admin/api/im/knowledge/import`）。
 

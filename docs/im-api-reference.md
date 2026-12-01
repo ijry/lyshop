@@ -758,9 +758,9 @@ const ws = new WebSocket('ws://localhost:8080/ws/im?token=xxx')
 | `ai_query_rewrite_n` | `multi` 模式生成的查询变体数（默认 3） |
 | `ai_auto_eval` | 开启 LLM-as-Judge 自动评估（忠实度 + 相关性，异步存入 `ImFeedback`） |
 | `ai_web_search_enabled` | 开启可选联网搜索，默认关闭 |
-| `ai_web_search_provider` | 联网搜索提供方，当前支持 `serper` |
-| `ai_web_search_api_key` | Serper API Key，未配置时不会联网 |
-| `ai_web_search_endpoint` | Serper 兼容搜索接口，默认 `https://google.serper.dev/search` |
+| `ai_web_search_provider` | 联网搜索提供方，支持 `serper`（默认）和 `keenable` |
+| `ai_web_search_api_key` | 所选提供方的 API Key（Serper 或 [Keenable](https://docs.keenable.ai)），未配置时不会联网 |
+| `ai_web_search_endpoint` | 搜索接口地址，默认 `https://google.serper.dev/search`；`keenable` 在留空或保持 Serper 默认地址时使用 `https://api.keenable.ai/v1/search` |
 | `ai_web_search_top_k` | 搜索摘要条数，默认 3，最大 8 |
 
 ### 召回 → 融合 → 重排 Pipeline
@@ -797,7 +797,7 @@ const ws = new WebSocket('ws://localhost:8080/ws/im?token=xxx')
 
 **数据同步**：知识条目的新增/编辑会异步向量化并 upsert 到 Qdrant；删除会同步删除向量点；状态停用通过 upsert 更新 `status` payload，使其不再被检索命中。`POST /im/knowledge/reindex` 会重建 Qdrant 集合并全量重灌。DB 的 `embedding` 列作为本地缓存与回退保留。
 
-**联网搜索**：`ai_web_search_enabled` 开启后，AI 在生成前按检索问题调用 Serper 兼容接口，最多取 `ai_web_search_top_k` 条搜索摘要作为 `【联网搜索】` 上下文。搜索失败只记录 `web_search` 日志，不阻断知识库/商品信息回答。
+**联网搜索**：`ai_web_search_enabled` 开启后，AI 在生成前按检索问题调用所选提供方（Serper 或 Keenable）的搜索接口，最多取 `ai_web_search_top_k` 条搜索摘要作为 `【联网搜索】` 上下文。搜索失败只记录 `web_search` 日志，不阻断知识库/商品信息回答。
 
 > 部署：`docker-compose.yml` 已内置 `qdrant` 服务，容器内将地址配置为 `http://qdrant:6333` 即可。
 
